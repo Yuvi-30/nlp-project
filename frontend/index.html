@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TopicLens</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --surface2: #1a1a25;
+      --border: #252535;
+      --accent: #7c6af7;
+      --accent2: #f06292;
+      --accent3: #4dd0e1;
+      --text: #e8e8f0;
+      --muted: #6b6b8a;
+      --success: #66bb6a;
+      --mono: 'DM Mono', monospace;
+      --sans: 'Syne', sans-serif;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* GRID BACKGROUND */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(124,106,247,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(124,106,247,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* HEADER */
+    header {
+      position: relative;
+      z-index: 10;
+      padding: 2rem 3rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .logo-mark {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+
+    .logo-text {
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .logo-text span { color: var(--accent); }
+
+    .header-status {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      transition: background 0.3s;
+    }
+    .status-dot.active { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .status-dot.error { background: var(--accent2); }
+
+    /* MAIN LAYOUT */
+    main {
+      position: relative;
+      z-index: 1;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 2rem 3rem;
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 2rem;
+      min-height: calc(100vh - 80px);
+    }
+
+    /* SIDEBAR */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* CARDS */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      transition: border-color 0.2s;
+    }
+    .card:hover { border-color: rgba(124,106,247,0.3); }
+
+    .card-title {
+      font-size: 0.7rem;
+      font-family: var(--mono);
+      font-weight: 500;
+      color: var(--accent);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .card-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* DATASET SELECTOR */
+    .dataset-tabs {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+
+    .tab {
+      padding: 0.4rem 0.8rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab:hover { border-color: var(--accent); color: var(--text); }
+    .tab.active {
+      background: rgba(124,106,247,0.15);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* FORM ELEMENTS */
+    label {
+      display: block;
+      font-size: 0.72rem;
+      font-family: var(--mono);
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+    }
+
+    input[type="number"], select, textarea {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      padding: 0.6rem 0.8rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input[type="number"]:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 100px;
+      font-size: 0.78rem;
+      line-height: 1.6;
+    }
+
+    .input-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+    }
+
+    /* BUTTONS */
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.7rem 1.2rem;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-family: var(--sans);
+      font-weight: 600;
+      font-size: 0.85rem;
+      transition: all 0.15s;
+      width: 100%;
+      margin-top: 1rem;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #9c8cf8);
+      color: white;
+    }
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 20px rgba(124,106,247,0.4);
+    }
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-secondary {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-secondary:hover { border-color: var(--accent); }
+
+    /* PROGRESS */
+    .progress-wrap {
+      margin-top: 1rem;
+      display: none;
+    }
+    .progress-wrap.visible { display: block; }
+
+    .progress-label {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .progress-bar {
+      height: 4px;
+      background: var(--surface2);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 4px;
+      width: 0%;
+      transition: width 0.5s ease;
+      position: relative;
+    }
+
+    .progress-fill::after {
+      content: '';
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      width: 20px;
+      background: rgba(255,255,255,0.3);
+      animation: shimmer 1s infinite;
+    }
+
+    @keyframes shimmer {
+      0% { opacity: 0; }
+      50% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    /* CLASSIFY SECTION */
+    .classify-result {
+      margin-top: 1rem;
+      padding: 1rem;
+      background: var(--surface2);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+    .classify-result.visible { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-topic {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 0.25rem;
+    }
+
+    .result-meta {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+
+    .result-words {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .word-chip {
+      padding: 0.2rem 0.6rem;
+      background: rgba(124,106,247,0.12);
+      border: 1px solid rgba(124,106,247,0.25);
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      color: var(--accent);
+    }
+
+    /* CONTENT AREA */
+    .content {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* TOPIC GRID */
+    .topics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 0.75rem;
+    }
+
+    .topic-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .topic-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 3px; height: 100%;
+      background: var(--topic-color, var(--accent));
+    }
+
+    .topic-card:hover {
+      border-color: var(--topic-color, var(--accent));
+      transform: translateY(-2px);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+
+    .topic-id {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--muted);
+      margin-bottom: 0.3rem;
+    }
+
+    .topic-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topic-size {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      color: var(--muted);
+    }
+
+    /* SCATTER PLOT */
+    .scatter-container {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+
+    .scatter-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    #scatterCanvas {
+      width: 100% !important;
+      max-height: 380px;
+    }
+
+    /* STATS BAR */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+    }
+
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 1.8rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--accent), var(--accent3));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+      margin-bottom: 0.3rem;
+    }
+
+    .stat-label {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* EMPTY STATE */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 4rem 2rem;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .empty-icon {
+      font-size: 3rem;
+      margin-bottom: 1rem;
+      opacity: 0.5;
+    }
+
+    .empty-text {
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+
+    /* TOAST */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.8rem 1.2rem;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      z-index: 1000;
+      animation: slideUp 0.3s ease;
+      max-width: 360px;
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .toast.success { border-color: var(--success); }
+    .toast.error { border-color: var(--accent2); }
+
+    /* SCROLLBAR */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--surface); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+    /* RESPONSIVE */
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+      .stats-bar { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">🔬</div>
+    <div class="logo-text">Topic<span>Lens</span></div>
+  </div>
+  <div class="header-status">
+    <div class="status-dot" id="apiDot"></div>
+    <span id="apiStatus">connecting...</span>
+  </div>
+</header>
+
+<main>
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+
+    <!-- Train Section -->
+    <div class="card">
+      <div class="card-title">01 · Train Model</div>
+
+      <div class="dataset-tabs">
+        <button class="tab active" onclick="selectDataset('20newsgroups')">20 Newsgroups</button>
+        <button class="tab" onclick="selectDataset('bbc')">BBC News</button>
+        <button class="tab" onclick="selectDataset('arxiv')">ArXiv</button>
+        <button class="tab" onclick="selectDataset('custom')">Custom</button>
+      </div>
+
+      <div id="customDocsWrap" style="display:none; margin-bottom: 0.75rem;">
+        <label>Paste documents (one per line)</label>
+        <textarea id="customDocs" placeholder="Document 1&#10;Document 2&#10;Document 3&#10;..."></textarea>
+      </div>
+
+      <div class="input-row">
+        <div>
+          <label>Sample size</label>
+          <input type="number" id="nSamples" value="500" min="50" max="5000" step="50"/>
+        </div>
+        <div>
+          <label>Max topics</label>
+          <input type="number" id="nrTopics" value="" placeholder="auto"/>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" id="trainBtn" onclick="trainModel()">
+        <span>⚡</span> Discover Topics
+      </button>
+
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-label">
+          <span id="progressMsg">Initializing...</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Classify Section -->
+    <div class="card">
+      <div class="card-title">02 · Classify Text</div>
+      <label>Enter a document to classify</label>
+      <textarea id="classifyInput" placeholder="Type or paste any text here to find its topic..." style="min-height: 80px;"></textarea>
+      <button class="btn btn-secondary" onclick="classifyText()" style="margin-top: 0.75rem;">
+        <span>🎯</span> Find Topic
+      </button>
+
+      <div class="classify-result" id="classifyResult">
+        <div class="result-topic" id="resultTopic">—</div>
+        <div class="result-meta" id="resultMeta">—</div>
+        <div class="result-words" id="resultWords"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="content">
+
+    <!-- Stats -->
+    <div class="stats-bar">
+      <div class="stat">
+        <div class="stat-value" id="statTopics">—</div>
+        <div class="stat-label">Topics Found</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value" id="statDocs">—</div>
+        <div class="stat-label">Documents</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value" id="statOutliers">—</div>
+        <div class="stat-label">Outliers</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value" id="statAvgSize">—</div>
+        <div class="stat-label">Avg Topic Size</div>
+      </div>
+    </div>
+
+    <!-- Topic Grid -->
+    <div class="card">
+      <div class="card-title">Discovered Topics</div>
+      <div id="topicsGrid" class="topics-grid">
+        <div class="empty-state" style="grid-column: 1/-1;">
+          <div class="empty-icon">🧠</div>
+          <div class="empty-text">Train the model to discover topics<br>hidden in your document corpus</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scatter Plot -->
+    <div class="scatter-container">
+      <div class="scatter-header">
+        <div class="card-title" style="margin-bottom: 0;">Document Map</div>
+        <span style="font-family: var(--mono); font-size: 0.68rem; color: var(--muted);">UMAP 2D projection</span>
+      </div>
+      <div id="scatterEmpty" class="empty-state">
+        <div class="empty-icon">🗺️</div>
+        <div class="empty-text">Topic landscape will appear here<br>after training</div>
+      </div>
+      <canvas id="scatterCanvas" style="display:none;"></canvas>
+    </div>
+
+  </div>
+</main>
+
+<script>
+  const API = 'http://localhost:8000';
+  let scatterChart = null;
+  let selectedDataset = '20newsgroups';
+  let pollingInterval = null;
+
+  const TOPIC_COLORS = [
+    '#7c6af7','#f06292','#4dd0e1','#ffb74d','#81c784',
+    '#e57373','#64b5f6','#ba68c8','#4db6ac','#ff8a65',
+    '#a1887f','#90a4ae','#fff176','#f48fb1','#80cbc4',
+    '#ce93d8','#80deea','#ffcc02','#ef9a9a','#b0bec5'
+  ];
+
+  // ── API ──────────────────────────────────────
+
+  async function checkApi() {
+    try {
+      const r = await fetch(`${API}/health`);
+      const data = await r.json();
+      document.getElementById('apiDot').className = 'status-dot active';
+      document.getElementById('apiStatus').textContent = data.model_fitted ? 'model ready' : 'api online';
+      if (data.model_fitted) loadResults();
+    } catch {
+      document.getElementById('apiDot').className = 'status-dot error';
+      document.getElementById('apiStatus').textContent = 'api offline';
+    }
+  }
+
+  function selectDataset(ds) {
+    selectedDataset = ds;
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    event.target.classList.add('active');
+    document.getElementById('customDocsWrap').style.display = ds === 'custom' ? 'block' : 'none';
+  }
+
+  async function trainModel() {
+    const btn = document.getElementById('trainBtn');
+    const nSamples = parseInt(document.getElementById('nSamples').value) || 500;
+    const nrTopics = parseInt(document.getElementById('nrTopics').value) || null;
+
+    let body = { dataset: selectedDataset, n_samples: nSamples };
+    if (nrTopics) body.nr_topics = nrTopics;
+
+    if (selectedDataset === 'custom') {
+      const lines = document.getElementById('customDocs').value.split('\n').filter(l => l.trim());
+      if (lines.length < 10) { showToast('Need at least 10 documents.', 'error'); return; }
+      body.custom_documents = lines;
+    }
+
+    btn.disabled = true;
+    showProgress('Starting...', 5);
+
+    try {
+      const r = await fetch(`${API}/fit/dataset`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!r.ok) throw new Error((await r.json()).detail);
+      pollStatus();
+    } catch (e) {
+      showToast(e.message, 'error');
+      hideProgress();
+      btn.disabled = false;
+    }
+  }
+
+  function pollStatus() {
+    if (pollingInterval) clearInterval(pollingInterval);
+    pollingInterval = setInterval(async () => {
+      try {
+        const r = await fetch(`${API}/status`);
+        const s = await r.json();
+        showProgress(s.message, s.progress);
+        if (s.status === 'done') {
+          clearInterval(pollingInterval);
+          document.getElementById('trainBtn').disabled = false;
+          hideProgress();
+          showToast(s.message, 'success');
+          document.getElementById('apiStatus').textContent = 'model ready';
+          document.getElementById('apiDot').className = 'status-dot active';
+          loadResults();
+        } else if (s.status === 'error') {
+          clearInterval(pollingInterval);
+          document.getElementById('trainBtn').disabled = false;
+          hideProgress();
+          showToast('Training failed: ' + s.message, 'error');
+        }
+      } catch {}
+    }, 1500);
+  }
+
+  async function loadResults() {
+    try {
+      const [topicsR, vizR] = await Promise.all([
+        fetch(`${API}/topics`),
+        fetch(`${API}/visualize`),
+      ]);
+      const topics = await topicsR.json();
+      const viz = await vizR.json();
+      renderStats(viz);
+      renderTopics(topics.topics);
+      renderScatter(viz);
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  async function classifyText() {
+    const text = document.getElementById('classifyInput').value.trim();
+    if (!text) return;
+
+    const el = document.getElementById('classifyResult');
+    el.classList.remove('visible');
+
+    try {
+      const r = await fetch(`${API}/transform`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      if (!r.ok) throw new Error((await r.json()).detail);
+      const data = await r.json();
+
+      document.getElementById('resultTopic').textContent = data.topic_label || `Topic ${data.topic_id}`;
+      document.getElementById('resultMeta').textContent =
+        `Topic #${data.topic_id} · ${(data.probability * 100).toFixed(1)}% confidence · ${data.topic_size} docs`;
+
+      const wordsEl = document.getElementById('resultWords');
+      wordsEl.innerHTML = data.top_words.slice(0, 8).map(([w]) =>
+        `<span class="word-chip">${w}</span>`
+      ).join('');
+
+      el.classList.add('visible');
+    } catch (e) {
+      showToast(e.message || 'Model not trained yet.', 'error');
+    }
+  }
+
+  // ── RENDER ───────────────────────────────────
+
+  function renderStats(viz) {
+    document.getElementById('statTopics').textContent = viz.n_topics;
+    document.getElementById('statDocs').textContent = viz.n_documents.toLocaleString();
+    document.getElementById('statOutliers').textContent = viz.n_outliers;
+    const realTopics = viz.topics.filter(t => t.topic_id !== -1);
+    const avg = realTopics.length > 0
+      ? Math.round(realTopics.reduce((a, t) => a + t.size, 0) / realTopics.length)
+      : 0;
+    document.getElementById('statAvgSize').textContent = avg;
+  }
+
+  function renderTopics(topics) {
+    const grid = document.getElementById('topicsGrid');
+    const realTopics = topics.filter(t => t.topic_id !== -1);
+
+    if (!realTopics.length) {
+      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><div class="empty-icon">😕</div><div class="empty-text">No topics found</div></div>`;
+      return;
+    }
+
+    grid.innerHTML = realTopics.map((t, i) => {
+      const color = TOPIC_COLORS[i % TOPIC_COLORS.length];
+      return `
+        <div class="topic-card" style="--topic-color: ${color}" onclick="highlightTopic(${t.topic_id})">
+          <div class="topic-id">TOPIC ${String(t.topic_id).padStart(2,'0')}</div>
+          <div class="topic-label" title="${t.label}">${t.label}</div>
+          <div class="topic-size">${t.size} documents</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderScatter(viz) {
+    const canvas = document.getElementById('scatterCanvas');
+    const empty = document.getElementById('scatterEmpty');
+
+    if (!viz.documents || !viz.documents.length) return;
+
+    empty.style.display = 'none';
+    canvas.style.display = 'block';
+
+    if (scatterChart) scatterChart.destroy();
+
+    const realTopics = viz.topics.filter(t => t.topic_id !== -1);
+    const topicColorMap = {};
+    realTopics.forEach((t, i) => {
+      topicColorMap[t.topic_id] = TOPIC_COLORS[i % TOPIC_COLORS.length];
+    });
+
+    // Group by topic
+    const grouped = {};
+    viz.documents.forEach(d => {
+      const tid = d.topic_id === -1 ? 'outlier' : d.topic_id;
+      if (!grouped[tid]) grouped[tid] = [];
+      grouped[tid].push({ x: d.x, y: d.y, doc: d.document, label: d.topic_label });
+    });
+
+    const datasets = Object.entries(grouped).map(([tid, points]) => {
+      const isOutlier = tid === 'outlier';
+      const color = isOutlier ? '#3a3a4a' : topicColorMap[parseInt(tid)] || '#666';
+      const label = isOutlier ? 'Outliers' : (viz.topics.find(t => t.topic_id == tid)?.label || `Topic ${tid}`);
+
+      return {
+        label: label,
+        data: points,
+        backgroundColor: color + (isOutlier ? '55' : 'bb'),
+        pointRadius: isOutlier ? 2 : 4,
+        pointHoverRadius: isOutlier ? 3 : 6,
+      };
+    });
+
+    scatterChart = new Chart(canvas, {
+      type: 'scatter',
+      data: { datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 600, easing: 'easeOutQuart' },
+        plugins: {
+          legend: {
+            display: true,
+            position: 'right',
+            labels: {
+              color: '#6b6b8a',
+              font: { family: 'DM Mono', size: 10 },
+              boxWidth: 10,
+              padding: 10,
+            }
+          },
+          tooltip: {
+            backgroundColor: '#111118',
+            borderColor: '#252535',
+            borderWidth: 1,
+            titleColor: '#7c6af7',
+            bodyColor: '#e8e8f0',
+            titleFont: { family: 'Syne', size: 12, weight: 'bold' },
+            bodyFont: { family: 'DM Mono', size: 10 },
+            callbacks: {
+              title: (items) => items[0].dataset.label,
+              label: (item) => {
+                const doc = item.raw.doc || '';
+                return doc.length > 80 ? doc.substring(0, 80) + '...' : doc;
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: '#1a1a25' },
+            ticks: { color: '#3a3a5a', font: { size: 9 } },
+          },
+          y: {
+            grid: { color: '#1a1a25' },
+            ticks: { color: '#3a3a5a', font: { size: 9 } },
+          }
+        }
+      }
+    });
+  }
+
+  // ── UI HELPERS ───────────────────────────────
+
+  function showProgress(msg, pct) {
+    document.getElementById('progressWrap').classList.add('visible');
+    document.getElementById('progressMsg').textContent = msg;
+    document.getElementById('progressPct').textContent = pct + '%';
+    document.getElementById('progressFill').style.width = pct + '%';
+  }
+
+  function hideProgress() {
+    setTimeout(() => {
+      document.getElementById('progressWrap').classList.remove('visible');
+    }, 1000);
+  }
+
+  function showToast(msg, type = 'success') {
+    const t = document.createElement('div');
+    t.className = `toast ${type}`;
+    t.innerHTML = `<span>${type === 'success' ? '✓' : '✗'}</span> ${msg}`;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 4000);
+  }
+
+  function highlightTopic(topicId) {
+    if (!scatterChart) return;
+    scatterChart.data.datasets.forEach(ds => {
+      ds.pointRadius = ds.data[0]?.label?.includes(`${topicId}`) ? 6 : 3;
+    });
+    scatterChart.update();
+  }
+
+  // ── INIT ─────────────────────────────────────
+  checkApi();
+  setInterval(checkApi, 10000);
+
+  // Enter key to classify
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('classifyInput')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.ctrlKey) classifyText();
+    });
+  });
+</script>
+
+</body>
+</html>
